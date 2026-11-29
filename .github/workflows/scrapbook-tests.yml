@@ -1,5 +1,7 @@
 name: Tests
 
+# The PR title is checked separately (pr-lint.yml), so editing a PR's title or description doesn't
+# re-run the tests.
 on:
   pull_request:
   push:
@@ -12,14 +14,30 @@ permissions:
   contents: write
   pull-requests: write
 
+# Cancel superseded runs on a PR (e.g. several quick pushes), but never on main.
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   test:
     uses: ./.github/workflows/tests.yml
     with:
       path: "js"
     secrets: inherit
+
+  # The check to require in branch rules (with "prlint"): passes only when every job above passed or was skipped.
+  # Without `if: always()` this job would be skipped when a job fails, and GitHub treats a skipped
+  # required check as passing.
   success:
-    needs: test
+    if: ${{ always() }}
+    needs: [test]
     runs-on: ubuntu-26.04
     steps:
-      - run: echo "Workflow successful"
+      - name: Check required jobs
+        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: |
+          echo "One or more required jobs failed or were cancelled"
+          exit 1
+      - name: Report success
+        run: echo "All checks passed"
