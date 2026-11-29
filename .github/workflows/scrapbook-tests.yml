@@ -2,6 +2,8 @@ name: Tests
 
 on:
   pull_request:
+    # edited re-runs the checks when the PR title changes, so the title check is never stale.
+    types: [opened, edited, synchronize, reopened]
   push:
     branches:
       - main
@@ -12,14 +14,40 @@ permissions:
   contents: write
   pull-requests: write
 
+# Cancel superseded runs on a PR (e.g. several quick title edits), but never on main.
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  prlint:
+    name: PR title
+    # Pushes to main have no pull request title to check.
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-26.04
+    steps:
+      # The action only reads the title from the event payload, so no checkout is needed.
+      - name: Lint PR title
+        uses: gavinastur/pr-linter-action@3304fa493b813591c5fd75b688545bbc4ac17648 # v2.0.0
+
   test:
     uses: ./.github/workflows/tests.yml
     with:
       path: "js"
     secrets: inherit
+
+  # The one check to require in branch rules: passes only when every job above passed or was skipped.
+  # Without `if: always()` this job would be skipped when a job fails, and GitHub treats a skipped
+  # required check as passing.
   success:
-    needs: test
+    if: ${{ always() }}
+    needs: [prlint, test]
     runs-on: ubuntu-26.04
     steps:
-      - run: echo "Workflow successful"
+      - name: Check required jobs
+        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: |
+          echo "One or more required jobs failed or were cancelled"
+          exit 1
+      - name: Report success
+        run: echo "All checks passed"
