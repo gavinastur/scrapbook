@@ -26,7 +26,7 @@ jobs:
       path: "js"
     secrets: inherit
 
-  # The check to require in branch rules (with "PR title"): passes only when every job above passed or was skipped.
+  # The check to require in branch rules (with "prlint"): passes only when every job above passed or was skipped.
   # Without `if: always()` this job would be skipped when a job fails, and GitHub treats a skipped
   # required check as passing.
   success:
