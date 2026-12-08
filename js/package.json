@@ -6,7 +6,7 @@
   "type": "module",
   "dependencies": {},
   "devDependencies": {
-    "@biomejs/biome": "2.6.8",
+    "@biomejs/biome": "2.6.9",
     "@tsconfig/node26": "26.0.2",
     "@types/node": "26.6.6",
     "@vitest/coverage-v8": "5.1.1",
